@@ -197,3 +197,47 @@ M0609·RG2 구동, 실제 정지 회로와 제어기 확인, D435i 캡처·인�
 | 별도 검사 | `mode:=inspection`은 외부 존재 및 체결 결과를 읽습니다. 실물 사이클의 토크·작업 후 존재 판정과 독립 체결 판독은 증거 방식이 다릅니다. |
 
 현재 흐름은 미체결 볼트가 준비된 L/R 체결 사이클입니다. 초기 설계의 단일 볼트 흐름에 있던 자동 FETCH·STOW, 측면·깊이 판독, 자동 RESUME까지 포함한 현장 검증은 별도입니다.
+
+## 조립 단계 판별 통합
+
+조립 단계 판별은 작업자 화면용 관측입니다. 기존 볼트 검사 서비스와 로봇 제어 FSM은
+기존 계약을 사용합니다. 조립 단계는 1~5이며, 6·7단계는 아직 모델 범위에 없습니다.
+
+빌드한 워크스페이스를 source한 뒤 아래 예시를 프로젝트 소스 디렉터리에서 실행합니다.
+Python 가상환경을 쓰는 경우 ROS Jazzy와 같은 Python 버전으로 만들고
+`--system-site-packages`를 적용합니다. YOLO에는 CPU PyTorch, torchvision과
+ultralytics가 필요합니다. UDP 모드에는 PyGObject Gst/GstApp 및 GStreamer
+RTP/H.264 디코더(avdec_h264)가 필요합니다.
+
+로봇을 구동하지 않고 RealSense H.264(UDP 5002)만 확인하는 명령입니다.
+카메라 송출기가 이미 이 PC로 보내고 있어야 합니다. UDP 단독 뷰어는 닫고 확인합니다.
+
+```bash
+python -m core_vision.assembly_stage_node --ros-args \
+  -p source:=udp -p udp_port:=5002 \
+  -p model_path:="$PWD/models/vision/assembly_yolo11n.pt"
+ros2 topic echo /integration/assembly_stage
+```
+
+팀 관제와 함께 사용할 때는 기존 launch 명령에 다음 인자를 붙입니다.
+`assembly_python`에는 모델 패키지가 설치된 Python 실행 파일 경로를 지정할 수 있습니다.
+
+```bash
+ros2 launch core_bringup system.launch.py mode:=inspection gui:=true \
+  assembly_enabled:=true assembly_source:=udp assembly_udp_port:=5002 \
+  assembly_model_path:="$PWD/models/vision/assembly_yolo11n.pt"
+```
+
+ROS 카메라는 `assembly_source:=raw` 또는 `compressed`와
+`assembly_camera_topic:=<실제 토픽>`을 사용합니다. UDP 대신 ROS 영상 경로를 쓰면
+노트북에 별도 UDP 뷰어를 띄울 필요 없이 동일 ROS 카메라 영상을 공유할 수 있습니다.
+기본 ROI는 전체 화면입니다. 예를 들어 `assembly_roi:='[0.2, 0.15, 0.8, 0.85]'`로
+[left, top, right, bottom]을 0~1로 지정합니다. standalone에서는 파라미터 `roi`를 사용합니다.
+
+공개 가중치 VLM은 `assembly_backend:=smolvlm2`와
+`assembly_model_path:="$PWD/models/vision/smolvlm2_v2"`로 선택합니다.
+standalone에서는 `-p backend:=smolvlm2`와 `-p model_path:=...`를 사용합니다.
+Transformers, PEFT, Accelerate, Pillow, num2words가 필요하며 기본 SmolVLM2 가중치는
+첫 실행에서 다운로드됩니다. 동봉된 파일은 최신 LoRA 어댑터입니다.
+CPU의 VLM 판별은 지연이 커 운영 전 별도 성능 검증이 필요합니다. 최신 어댑터의
+실제 촬영본 정확도 및 실물 카메라 통합은 현장에서 재확인합니다.

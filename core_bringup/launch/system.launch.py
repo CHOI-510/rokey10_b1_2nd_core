@@ -42,6 +42,15 @@ def generate_launch_description():
         DeclareLaunchArgument('side_image_type', default_value='raw', choices=['raw', 'compressed']),
         DeclareLaunchArgument('side_image_topic', default_value=''),
         DeclareLaunchArgument('wrench_topic', default_value=''),
+        DeclareLaunchArgument('assembly_enabled', default_value='false'),
+        DeclareLaunchArgument('assembly_backend', default_value='yolo', choices=['yolo', 'smolvlm2']),
+        DeclareLaunchArgument('assembly_model_path', default_value=''),
+        DeclareLaunchArgument('assembly_source', default_value='raw', choices=['raw', 'compressed', 'udp']),
+        DeclareLaunchArgument('assembly_camera_topic', default_value=camera),
+        DeclareLaunchArgument('assembly_udp_port', default_value='5002'),
+        DeclareLaunchArgument('assembly_roi', default_value='[0.0, 0.0, 1.0, 1.0]'),
+        DeclareLaunchArgument('assembly_python', default_value='',
+                              description='Optional Python interpreter from the model environment.'),
         Node(package='core_robot', executable='robot_node', name='robot_node', output='screen',
              condition=fake, parameters=[str(config / 'robot.yaml'), base, {
                  'scenario': scenario}]),
@@ -69,6 +78,16 @@ def generate_launch_description():
                  for name in ('side_image_topic', 'wrist_image_type',
                               'side_image_type', 'wrench_topic')
              }}]),
+        Node(package='core_vision', executable='assembly_stage_node', output='screen',
+             condition=IfCondition(LaunchConfiguration('assembly_enabled')),
+             prefix=LaunchConfiguration('assembly_python'),
+             parameters=[{
+                 name: ParameterValue(LaunchConfiguration('assembly_' + name), value_type=str)
+                 for name in ('backend', 'model_path', 'source', 'camera_topic')
+             }, {
+                 'udp_port': ParameterValue(LaunchConfiguration('assembly_udp_port'), value_type=int),
+                 'roi': ParameterValue(LaunchConfiguration('assembly_roi'), value_type=list[float]),
+             }]),
         Node(package='core_language', executable='voice_node', output='screen',
              condition=IfCondition(LaunchConfiguration('voice'))),
         Node(package='core_language', executable='llm_node', output='screen',

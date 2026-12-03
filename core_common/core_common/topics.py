@@ -29,3 +29,5 @@ FASTEN = '/fasten'
 DSR_ROBOT_ID = 'dsr01'
 DSR_SET_ROBOT_MODE = 'system/set_robot_mode'
 DSR_MOVE_STOP = 'motion/move_stop'
+
+ASSEMBLY_STAGE = '/integration/assembly_stage'

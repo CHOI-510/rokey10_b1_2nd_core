@@ -147,7 +147,7 @@ class MonitorWindow:
 
         self.task = self.fields('현재 작업 상태', (
             ('FSM State', 'state'), ('Task ID', 'task'), ('작업 결과', 'outcome'),
-            ('재가동 확인', 'resume')))
+            ('재가동 확인', 'resume'), ('조립 단계', 'assembly_stage')))
         self.devices = self.fields('장비 상태', tuple((key, key) for key in (
             'Control', 'Robot', 'Gripper', 'Camera', 'Vision', 'Voice', 'LLM', 'DB')), compact=True)
         self.inspection = self.fields('검사 및 체결 결과', (
@@ -409,6 +409,20 @@ class MonitorWindow:
                     return sample[0]
             return None
 
+        assembly = self.node.assembly_status()
+        stage_text = '—'
+        if assembly and now - assembly[1] < self.node.signal_timeout:
+            reading = assembly[0]
+            stage = reading.get('stage')
+            if stage is not None:
+                stage_text = f'{stage}단계'
+                if reading.get('regression'):
+                    stage_text += ' · 하락 확인'
+            elif reading.get('status') == 'no_frame':
+                stage_text = '영상 없음'
+            else:
+                stage_text = 'Unknown'
+        self.set_value('assembly_stage', stage_text)
         control, robot = live(control_sample), live(robot_sample)
         self.current_control = control
         for kind, event in events:

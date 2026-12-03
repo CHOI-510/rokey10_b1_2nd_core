@@ -1,6 +1,7 @@
 """ROS and image processing for the monitor. This module owns no Tk objects."""
 
 from collections import deque
+import json
 from math import isfinite
 from io import BytesIO
 from queue import Empty, SimpleQueue
@@ -13,6 +14,7 @@ from geometry_msgs.msg import WrenchStamped
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
+from std_msgs.msg import String
 
 from core_common import topics
 from core_common.status_qos import SNAPSHOT_QOS, current_stamp
@@ -74,6 +76,7 @@ class MonitorNode(Node):
         self.frames = {}
         self.image_arrivals = {key: deque(maxlen=256) for key in self.cameras}
         self.control = self.robot = None
+        self.assembly_stage = None
         self.equipment = {}
         self.telemetry = None
         self.fasten_start = None
@@ -88,6 +91,7 @@ class MonitorNode(Node):
         self.create_subscription(RobotStatus, topics.ROBOT_STATUS, self.receive_robot, 10)
         self.create_subscription(LogEvent, topics.EVENT_LOG, self.receive_log, 100)
         self.create_subscription(TaskResult, topics.TASK_RESULT, self.receive_result, SNAPSHOT_QOS)
+        self.create_subscription(String, topics.ASSEMBLY_STAGE, self.receive_assembly_stage, 10)
         for camera, topic in self.cameras.items():
             if topic:
                 self.create_subscription(
@@ -254,6 +258,20 @@ class MonitorNode(Node):
     def command_result(self, command, target, accepted, reason):
         with self.lock:
             self.events.append(('command', (command, target, accepted, reason)))
+
+    def receive_assembly_stage(self, message):
+        try:
+            data = json.loads(message.data)
+        except (ValueError, TypeError):
+            return
+        if not isinstance(data, dict) or data.get('stage') not in (None, 1, 2, 3, 4, 5):
+            return
+        with self.lock:
+            self.assembly_stage = (data, monotonic())
+
+    def assembly_status(self):
+        with self.lock:
+            return self.assembly_stage
 
     def snapshot(self):
         with self.lock:

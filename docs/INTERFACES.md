@@ -189,3 +189,14 @@ ros2 topic echo /task_result --qos-durability transient_local
 ### Fake 관제 검증 계약
 
 Fake Vision은 같은 `InspectPositions` 서비스에서 신선한 L/R 판정과 `origin=FAKE`를 반환합니다. Fake 관제는 이 출처의 응답을 사용하고, 실물·외부 검사 관제는 `origin=REAL`, `verified=true` 응답을 사용합니다. Fake Robot은 실물과 같은 L/R 위치 ID와 `finish` Goal을 받아 피드백과 결과, 마지막 완료 Goal ID를 발행합니다. `TaskResult.mode=fake`, `presence_evidence=FAKE`, `fastening_evidence=FAKE_ACTION_RESULT`로 결과 출처를 구분합니다.
+
+### 조립 단계 관측
+
+`/integration/assembly_stage`는 `std_msgs/msg/String`으로 JSON을 발행합니다.
+필드는 `backend`, `status`, `stage`, `last_confirmed`, `score`, `margin`,
+`regression`입니다. `stage`는 기본 연속 3회 같은 후보가 확인되면 1~5, 그 외는
+`null`입니다. `status`는 `confirmed`, `uncertain`, `no_frame`, `error` 중 하나입니다.
+YOLO에서 `score`는 1위 신뢰도, `margin`은 1·2위 차이입니다. SmolVLM2는 둘 다
+`null`입니다. `regression`은 새로 확정된 단계가 이전 확정 단계보다 낮아진 관측에서
+한 번 참입니다. 관제 화면에 표시하며 공정 상태 변경이나 Robot Action의 조건으로
+쓰지 않습니다. `assembly_enabled` 기본값은 false입니다.
